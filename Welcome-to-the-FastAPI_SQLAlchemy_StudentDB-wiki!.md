@@ -145,7 +145,141 @@ sqlite3 students.db  # Открываем базу
 SELECT * FROM students;  # Выводим все записи
 ```
 
-## **5. Создаём API с FastAPI**
+## **5. Создаём класс StudentCRUD для работы с базой (crud.py)**
+**CRUD** – это основные операции, которые можно выполнять с данными в базе:
+* Create (Создание) – add_student()
+* Read (Чтение) – get_students_by_faculty(), get_unique_courses(), get_avg_grade_by_faculty()
+
+Класс StudentCRUD отвечает за взаимодействие между Python-кодом и базой данных.
+
+```Python
+from sqlalchemy.orm import Session  # Подключаем сессию SQLAlchemy
+from models import Student  # Импортируем модель данных Student
+
+class StudentCRUD:
+    """Класс для работы с таблицей студентов в базе данных"""
+
+    def __init__(self, db: Session):
+        """Принимает объект сессии базы данных"""
+        self.db = db
+
+    def add_student(self, last_name, first_name, faculty, course, grade):
+        """Добавляет нового студента в базу"""
+        student = Student(
+            last_name=last_name,
+            first_name=first_name,
+            faculty=faculty,
+            course=course,
+            grade=grade
+        )
+        self.db.add(student)  # Добавляем студента в базу
+        self.db.commit()  # Подтверждаем изменения
+
+    def get_students_by_faculty(self, faculty):
+        """Возвращает список студентов по указанному факультету"""
+        return self.db.query(Student).filter(Student.faculty == faculty).all()
+
+    def get_unique_courses(self):
+        """Возвращает список уникальных курсов"""
+        return self.db.query(Student.course).distinct().all()
+
+    def get_avg_grade_by_faculty(self, faculty):
+        """Вычисляет средний балл студентов по факультету"""
+        from sqlalchemy import func
+        return self.db.query(func.avg(Student.grade)).filter(Student.faculty == faculty).scalar()
+```
+**Конструктор класса**
+```Python
+def __init__(self, db: Session):
+    """Принимает объект сессии базы данных"""
+    self.db = db
+```
+* Принимает подключение к базе данных (Session)
+* Позволяет использовать это подключение во всех методах класса
+
+**Метод add_student() – Добавление студента**
+```Python
+def add_student(self, last_name, first_name, faculty, course, grade):
+    """Добавляет нового студента в базу"""
+    student = Student(
+        last_name=last_name,
+        first_name=first_name,
+        faculty=faculty,
+        course=course,
+        grade=grade
+    )
+    self.db.add(student)  # Добавляем студента в базу
+    self.db.commit()  # Подтверждаем изменения
+```
+* Создаёт объект студента
+* Добавляет его в базу (add())
+* Сохраняет изменения (commit())
+
+**📌 Пример использования (Добавление студента в базу):**
+```Python
+crud = StudentCRUD(db)
+crud.add_student("Иванов", "Иван", "ФПМИ", "Матанализ", 85)
+```
+
+**Метод get_students_by_faculty() – Получение студентов по факультету**
+```Python
+def get_students_by_faculty(self, faculty):
+    """Возвращает список студентов по указанному факультету"""
+    return self.db.query(Student).filter(Student.faculty == faculty).all()
+```
+Выполняет SQL-запрос:
+```SQL
+SELECT * FROM students WHERE faculty = 'ФПМИ';
+```
+Возвращает список студентов с указанного факультета.
+
+📌 Пример использования:
+```Python
+students = crud.get_students_by_faculty("ФПМИ")
+```
+Вернёт список студентов, обучающихся на ФПМИ.
+
+**Метод get_unique_courses() – Получение списка уникальных курсов**
+```Python
+def get_unique_courses(self):
+    """Возвращает список уникальных курсов"""
+    return self.db.query(Student.course).distinct().all()
+```
+Выполняет SQL-запрос:
+```
+SELECT DISTINCT course FROM students;
+```
+Возвращает список всех курсов, на которых учатся студенты
+
+📌 Пример использования:
+```Python
+courses = crud.get_unique_courses()
+```
+Вернёт, например:
+```JSON
+["Матанализ", "Теор.Механика", "Информатика"]
+```
+
+**Метод get_avg_grade_by_faculty() – Средний балл по факультету**
+```Python
+def get_avg_grade_by_faculty(self, faculty):
+    """Вычисляет средний балл студентов по факультету"""
+    from sqlalchemy import func
+    return self.db.query(func.avg(Student.grade)).filter(Student.faculty == faculty).scalar() # Использует func.avg() для вычисления среднего балла
+```
+Выполняет SQL-запрос:
+```SQL
+SELECT AVG(grade) FROM students WHERE faculty = 'ФПМИ';
+```
+Возвращает одно число (средний балл)
+
+📌 Пример использования:
+```Python
+avg_grade = crud.get_avg_grade_by_faculty("ФПМИ")
+```
+Вернёт, например: 82.5
+
+## **6. Создаём API с FastAPI**
 **API** — это способ взаимодействия с базой через интернет.
 В данном примере создадим API, чтобы получать данные по ссылкам.
 
